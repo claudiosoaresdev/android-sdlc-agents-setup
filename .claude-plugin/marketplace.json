@@ -1,0 +1,18 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "android-sdlc-agents-setup",
+  "description": "Skill que instala no projeto Android uma equipe de agentes de IA para o SDLC (requisitos, arquitetura, UX, plano, código, review, testes, segurança, performance, release e docs), com comandos, hooks e scripts.",
+  "owner": {
+    "name": "Claudio Soares",
+    "url": "https://github.com/claudiosoaresdev"
+  },
+  "plugins": [
+    {
+      "name": "android-sdlc-agents-setup",
+      "description": "Skill que instala no projeto Android uma equipe de agentes de IA para o SDLC (requisitos, arquitetura, UX, plano, código, review, testes, segurança, performance, release e docs), com comandos, hooks e scripts.",
+      "version": "1.0.0",
+      "source": "./",
+      "category": "development"
+    }
+  ]
+}
