@@ -19,4 +19,6 @@ jobs:
       - name: Validar skill, manifests e scripts
         run: node .github/scripts/validate.mjs
       - name: ShellCheck
-        run: find skills -name '*.sh' -print0 | xargs -0 -r shellcheck -S error
+        run: find skills tests -name '*.sh' -print0 2>/dev/null | xargs -0 -r shellcheck -S error
+      - name: Testes
+        run: node --test 'tests/*.test.mjs'

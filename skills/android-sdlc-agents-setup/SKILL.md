@@ -1,15 +1,15 @@
 ---
 name: "android-sdlc-agents-setup"
-description: Use quando o usuário quiser instalar, reinstalar ou atualizar no projeto Android atual (na pasta .claude do repositório, versionada) a equipe de agentes do SDLC Android — orquestrador, requirements-analyst, architect, ux-ui, planner, developer, code-reviewer, test-writer, security-reviewer, performance-reviewer, ai-engineer, release-engineer e docs-writer — com os comandos /feature /brainstorm /plan /review /merge-develop /run /test /release, os hooks de git e de release e os scripts de verificação e smoke test em device. Usa as skills do Superpowers, as skills oficiais Android e os MCPs (maestro, bitrise, figma, firebase) já instalados. Triggers - "configurar agentes Android no projeto", "setup do SDLC Android", "equipe de agentes android", "atualizar os agentes android depois de instalar skills novas", /android-sdlc-agents-setup.
+description: Instala, reinstala ou atualiza no projeto Android atual (em .claude do repositório, versionado) uma equipe de agentes do Claude Code para o SDLC - orquestrador e 12 subagentes (requisitos, arquitetura, UX, plano, código, review, testes, segurança, performance, IA, release, docs) - com os comandos /feature /brainstorm /plan /review /merge-develop /run /test /release, hooks que bloqueiam push e publicação, e scripts de verificação e smoke test. Escolhe as skills de cada agente pela stack do projeto. Só para Claude Code. Use quando o usuário pedir "configurar agentes Android no projeto", "setup do SDLC Android", "atualizar os agentes depois de instalar skills", ou rodar /android-sdlc-agents-setup.
 license: MIT
 metadata:
   author: claudiosoaresdev
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # android-sdlc-agents-setup
 
-Instala **no projeto Android atual**, em `<repo>/.claude`, uma equipe de agentes pensada para Android com IA. Os arquivos ficam versionados no repositório: quem clonar o repo recebe `/feature`, `/run`, `/test` e os demais comandos sem configuração própria.
+Instala **no projeto Android atual**, em `<repo>/.claude`, uma equipe de agentes do **Claude Code** pensada para Android com IA. Subagentes, comandos e hooks usam o formato do Claude Code: em outros agentes (Codex, Antigravity) esta skill não se aplica; avise o usuário e pare. Os arquivos ficam versionados no repositório: quem clonar o repo recebe `/feature`, `/run`, `/test` e os demais comandos sem configuração própria.
 
 A equipe é coordenada pelo orquestrador (`claudiosoaresdev-android-sdlc-orchestrator`), que roda as fases, executa as skills interativas e delega cada fase a um subagente.
 
@@ -25,6 +25,12 @@ Todos os templates ficam em `references/`. Esta skill é a única com `SKILL.md`
 | `references/hooks/guard-git.sh`, `guard-release.sh`, `format.sh` | Hooks (PreToolUse e PostToolUse) |
 | `references/scripts/verify.sh`, `device-smoke.sh` | Scripts de verificação do build e smoke test em device |
 | `references/skills-catalog.md` | Catálogo para preencher os placeholders `{{SKILLS_*}}` |
+| `scripts/install.sh` | Instalador: copia, preenche placeholders, registra hooks por merge, detecta arquivos editados à mão |
+| `scripts/test-hooks.sh` | 68 casos de teste dos hooks num repositório temporário |
+
+`<skill>` abaixo é a pasta desta skill (onde está este `SKILL.md`).
+
+**Idioma:** este `SKILL.md` fala com você em português; os agentes, comandos e o orquestrador estão em inglês de propósito, porque são prompts para o modelo e ficam mais precisos assim. Todos instruem a responder ao usuário e a escrever commits no idioma do projeto (português por padrão).
 
 ## Equipe
 
@@ -56,11 +62,11 @@ O orquestrador não é subagente. É uma skill que a sessão principal carrega.
 | `<repo>/.claude/skills/claudiosoaresdev-android-sdlc-orchestrator/SKILL.md` | `references/orchestrator.md` |
 | `<repo>/.claude/hooks/guard-git.sh`, `guard-release.sh`, `format.sh` | `references/hooks/` |
 | `<repo>/.claude/scripts/verify.sh`, `device-smoke.sh` | `references/scripts/` |
-| `<repo>/.claude/settings.json` (registro dos hooks) | merge, ver passo 4 |
+| `<repo>/.claude/settings.json` (registro dos hooks) | merge feito pelo `install.sh` (passo 3) |
 
 **Nunca escreva em `~/.claude`.** Tudo vai para o `.claude/` do projeto. Não mexa em `CLAUDE.md`, `AGENTS.md`, código ou arquivos fora de `.claude/`. Os agentes não embutem comandos de build: leem `CLAUDE.md`/`AGENTS.md` e, se não houver, derivam os comandos do `build.gradle(.kts)`, do `gradlew` e dos scripts em `.claude/scripts/`.
 
-Os arquivos em `references/` são a fonte da verdade: copie e substitua só os placeholders `{{SKILLS_*}}`. Não reescreva os agentes de cabeça.
+Os arquivos em `references/` são a fonte da verdade e quem os grava é o `scripts/install.sh`. Você só escreve os blocos de skills (passo 2). Não reescreva nem copie os agentes à mão.
 
 ## Passo 1 — Levantar (só leitura)
 
@@ -79,59 +85,53 @@ ls settings.gradle* build.gradle* gradlew app/build.gradle* app/src/main/Android
 - **Arquivos já existentes** com o mesmo nome: compare com o que você vai gravar. Se forem iguais a uma instalação anterior desta skill, sobrescreva. Se tiverem sido editados à mão ou forem de outra origem, mostre o diff e pergunte antes.
 - **Instalação global** (`~/.claude/agents`, `~/.claude/commands`, hooks globais): não toque. Avise o usuário na entrega e recomende remover quando houver conflito de nomes.
 
-## Passo 2 — Resolver as skills
+## Passo 2 — Escrever os blocos de skills
 
-Siga `references/skills-catalog.md` e preencha `{{SKILLS_<AGENTE>}}` (maiúsculas com `_`, ex. `{{SKILLS_CODE_REVIEWER}}`) e `{{SKILLS_ORCHESTRATOR}}`:
+Crie uma pasta temporária fora do projeto (o scratchpad da sessão) com **um arquivo por placeholder**: `SKILLS_AI_ENGINEER.md`, `SKILLS_ARCHITECT.md`, `SKILLS_CODE_REVIEWER.md`, `SKILLS_DEVELOPER.md`, `SKILLS_DOCS_WRITER.md`, `SKILLS_ORCHESTRATOR.md`, `SKILLS_PERFORMANCE_REVIEWER.md`, `SKILLS_PLANNER.md`, `SKILLS_RELEASE_ENGINEER.md`, `SKILLS_SECURITY_REVIEWER.md`, `SKILLS_TEST_WRITER.md` e `SKILLS_UX_UI.md`. Cada arquivo é o bloco em Markdown, no formato de `references/skills-catalog.md`:
 
 1. Só skills instaladas, com o nome exato da lista da sessão (com prefixo de plugin, ex. `superpowers:writing-plans`).
-2. Inclua as skills "Sempre" e **só as skills de stack que batem com o projeto** (levantadas no passo 1). Escreva-as sem condição de stack; mantenha a condição só quando depende da tarefa.
-3. Stack prevista mas não instalada (ex. o usuário disse que vai usar Wear OS e a skill `wear-compose-m3` não existe): pergunte se deve seguir sem ela.
-4. `requirements-analyst` não tem `Skill` nem bloco de skills.
-5. Skills interativas ou que despacham subagentes (`brainstorming`, `subagent-driven-development`, `dispatching-parallel-agents`, `requesting-code-review`, `writing-skills`) só entram no orquestrador.
-6. MCPs: cite o servidor e as tools no corpo do agente só se ele estiver conectado. Não invente nomes de tool; use os que aparecem em `ToolSearch`.
+2. As skills "Sempre" e **só as de stack que batem com o projeto** (passo 1). Escreva-as sem condição de stack; mantenha a condição só quando depende da tarefa.
+3. Stack prevista mas sem skill instalada (ex.: o usuário vai usar Wear OS e `wear-compose-m3` não existe): pergunte se segue sem ela.
+4. Skills interativas ou que despacham subagentes (`brainstorming`, `subagent-driven-development`, `dispatching-parallel-agents`, `requesting-code-review`, `writing-skills`) só entram em `SKILLS_ORCHESTRATOR.md`.
+5. MCPs: cite o servidor e as tools só se ele estiver conectado. Use os nomes que aparecem em `ToolSearch`, nunca invente.
+6. Agente sem nenhuma skill instalada: bloco `- none installed`.
 
-## Passo 3 — Gravar
+O `requirements-analyst` não tem placeholder nem ferramenta `Skill`.
 
-Grave cada arquivo de `references/` no destino da tabela, com os placeholders resolvidos. O conteúdo do orquestrador vai para `SKILL.md` no destino, sem o nome `orchestrator.md`. `chmod +x` nos hooks e nos scripts.
+## Passo 3 — Instalar com o script
 
-Antes de gravar, confira a sintaxe dos shell scripts:
-
-```bash
-for f in .claude/hooks/*.sh .claude/scripts/*.sh; do bash -n "$f" && echo "ok $f"; done
-```
-
-## Passo 4 — Registrar os hooks no `<repo>/.claude/settings.json`
-
-Carregue a skill `update-config` e faça **merge** no `settings.json` do projeto (não no `settings.local.json`, nem no `~/.claude/settings.json`), sem tocar nas outras chaves nem nos hooks existentes:
-
-- `PreToolUse`, matcher `Bash`, comando `"$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-git.sh`
-- `PreToolUse`, matcher `Bash`, comando `"$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-release.sh`
-- `PostToolUse`, matcher `Edit|Write`, comando `"$CLAUDE_PROJECT_DIR"/.claude/hooks/format.sh`
-
-Se já houver entrada com o mesmo comando, não duplique.
-
-Os hooks de git só agem em repositórios com branch `develop` local. O hook de release age sempre, porque publicar não depende do fluxo. O `format.sh` só usa formatter já instalado (`ktlint` no PATH); nunca instala nada.
-
-## Passo 5 — Verificar
+Primeiro veja o que vai acontecer, sem gravar:
 
 ```bash
-cd "$(git rev-parse --show-toplevel)"
-grep -rn '{{' .claude/agents .claude/commands .claude/skills/claudiosoaresdev-android-sdlc-orchestrator .claude/hooks .claude/scripts || echo "sem placeholders"
-for f in .claude/agents/*.md; do head -6 "$f" | grep -E '^(name|model|tools):'; done
-jq '.hooks' .claude/settings.json
+bash "<skill>/scripts/install.sh" "$(git rev-parse --show-toplevel)" --skills <pasta-dos-blocos> --dry-run
 ```
 
-Teste os hooks num repositório temporário no scratchpad, com `CLAUDE_PROJECT_DIR` apontando para ele. Escreva os casos num script de arquivo, porque o próprio guard pode bloquear strings como `git push` na linha de comando:
+Depois instale (mesmo comando, sem `--dry-run`). O script:
 
-- com branch `develop`: `git push`, `git reset --hard`, `git branch -d` saem com `exit=2`; `git status` com `exit=0`.
-- sem `develop`: os mesmos comandos de git saem com `exit=0`.
-- `guard-release.sh`: `fastlane supply` e `./gradlew publish` saem com `exit=2`; `./gradlew assembleDebug` com `exit=0`.
+- monta tudo num diretório temporário, troca cada linha `{{SKILLS_X}}` pelo bloco e recusa se faltar bloco ou sobrar placeholder;
+- confere a sintaxe de todos os `.sh` e aplica `chmod +x`;
+- compara com o que já existe: arquivos novos e de instalações anteriores sem edição são gravados; **arquivos editados à mão** fazem o script sair com código 2 sem gravar nada, listando o `diff` de cada um;
+- registra os três hooks no `<repo>/.claude/settings.json` **por merge** (preserva as outras chaves e não duplica hooks);
+- grava `.claude/.android-sdlc-setup.json` com o hash de cada arquivo, para a próxima atualização saber o que foi editado.
 
-Rode `scripts/verify.sh --dry-run` e confira que ele detecta o `gradlew` do projeto.
+Saída 2 (arquivos editados): mostre os `diff` ao usuário e só rode com `--force` se ele aprovar.
 
-Confira que toda skill citada nos agentes está na lista da sessão.
+Os hooks de git só agem em repositórios com branch `develop` local. O de release age sempre, porque publicar não depende do fluxo. O `format.sh` só usa o `ktlint` já instalado; nunca instala nada.
 
-## Passo 6 — Entregar
+## Passo 4 — Verificar
+
+```bash
+root=$(git rev-parse --show-toplevel)
+bash "<skill>/scripts/test-hooks.sh" "$root/.claude/hooks"      # 68 casos, num repositório temporário
+bash "$root/.claude/scripts/verify.sh" --dry-run                 # mostra as tarefas Gradle que vai rodar
+for f in "$root"/.claude/agents/*.md; do head -6 "$f" | grep -E '^(name|model|tools):'; done
+```
+
+- `test-hooks.sh` tem de terminar com `0 falha(s)`. Ele cria repositórios temporários, então os guards não bloqueiam o próprio teste.
+- `verify.sh --dry-run` tem de achar o `./gradlew` e listar `test…UnitTest`, `lint…` e `assemble…` (e `spotlessCheck` ou `ktlintCheck` se o projeto declarar).
+- Confira que toda skill citada nos agentes está na lista da sessão.
+
+## Passo 5 — Entregar
 
 Mostre: arquivos gravados (caminhos relativos ao repo), tabela `agente | modelo | tools | skills | MCP`, hooks registrados, scripts, stack detectada e lacunas (skill não instalada, MCP não conectado). Avise que:
 
@@ -149,7 +149,8 @@ Mostre: arquivos gravados (caminhos relativos ao repo), tabela `agente | modelo 
 - **Citar skill ou MCP não instalado** ou de stack que o projeto não usa.
 - **Dar `brainstorming` ou `subagent-driven-development` a um subagente.**
 - **Esquecer `Skill` em `tools`** de um agente que tem skills.
-- **Sobrescrever o `settings.json`** em vez de fazer merge.
+- **Copiar os arquivos à mão** em vez de usar o `install.sh` (perde a detecção de edição e o merge do `settings.json`).
+- **Rodar com `--force` sem mostrar o diff** ao usuário.
 - **Usar caminho relativo ou `~` no comando do hook**: use `"$CLAUDE_PROJECT_DIR"/.claude/hooks/...`.
 - **Deixar o `release-engineer` publicar sem confirmação.** Upload para a Play, Firebase App Distribution e gatilho de pipeline exigem o "sim" do usuário na conversa.
 - **Commitar sem o usuário pedir.**

@@ -32,6 +32,7 @@ Em vez de pedir tudo para um único agente genérico, você ganha uma equipe com
 | `.claude/hooks/` | `guard-git.sh` (bloqueia push, reset destrutivo e exclusão de branch no fluxo com `develop`), `guard-release.sh` (bloqueia publicação sem confirmação), `format.sh` (roda `ktlint` se estiver instalado) |
 | `.claude/scripts/` | `verify.sh` (build e testes) e `device-smoke.sh` (smoke test em device) |
 | `.claude/settings.json` | Registro dos hooks, por merge (não apaga o que já existe) |
+| `.claude/.android-sdlc-setup.json` | Manifest com o hash de cada arquivo instalado, para atualizações seguras |
 
 ### Equipe
 
@@ -71,9 +72,9 @@ Ou chame direto: `/android-sdlc-agents-setup`. Rode de novo sempre que mudar a s
 
 ## Instalação
 
-A skill fica em [`skills/android-sdlc-agents-setup/`](skills/android-sdlc-agents-setup). Escolha o jeito que combina com o seu agente.
+> **Só para Claude Code.** Subagentes, comandos e hooks usam o formato do Claude Code. Em Codex ou Antigravity a skill não tem efeito, por isso não há instalação para eles.
 
-### Claude Code: como plugin (recomendado)
+### Como plugin (recomendado)
 
 Dentro do Claude Code:
 
@@ -84,44 +85,28 @@ Dentro do Claude Code:
 
 Para atualizar depois: `/plugin marketplace update android-sdlc-agents-setup`.
 
-### Qualquer agente: com o CLI `skills`
-
-O [CLI `skills`](https://github.com/vercel-labs/skills) copia a skill para a pasta certa de cada agente:
-
-```bash
-npx skills add claudiosoaresdev/android-sdlc-agents-setup                    # pergunta em quais agentes instalar
-npx skills add claudiosoaresdev/android-sdlc-agents-setup -g -a claude-code  # global, só no Claude Code
-npx skills add claudiosoaresdev/android-sdlc-agents-setup -g -a codex        # global, só no Codex
-npx skills add claudiosoaresdev/android-sdlc-agents-setup -g -a antigravity  # global, só no Antigravity
-```
-
-### Manual (clone e copie a pasta)
+### Manual
 
 ```bash
 git clone https://github.com/claudiosoaresdev/android-sdlc-agents-setup.git
-```
-
-Depois copie (ou crie um link simbólico de) `skills/android-sdlc-agents-setup` para a pasta de skills do agente:
-
-| Agente | Global (todos os projetos) | Só no projeto |
-| --- | --- | --- |
-| Claude Code | `~/.claude/skills/android-sdlc-agents-setup/` | `.claude/skills/android-sdlc-agents-setup/` |
-| Codex | `~/.codex/skills/android-sdlc-agents-setup/` | `.agents/skills/android-sdlc-agents-setup/` |
-| Antigravity | `~/.gemini/config/skills/android-sdlc-agents-setup/` | `.agents/skills/android-sdlc-agents-setup/` |
-
-Exemplo para o Claude Code, com link simbólico (um `git pull` no clone atualiza a skill):
-
-```bash
 ln -s "$(pwd)/android-sdlc-agents-setup/skills/android-sdlc-agents-setup" ~/.claude/skills/android-sdlc-agents-setup
 ```
 
-As pastas do Codex e do Antigravity mudaram entre versões. Se a skill não aparecer, confira a documentação do [Codex](https://developers.openai.com/codex/skills) e do [Antigravity](https://antigravity.google/docs/skills).
+Ou com o CLI `skills`: `npx skills add claudiosoaresdev/android-sdlc-agents-setup -g -a claude-code`.
 
-### claude.ai (web e app)
+Depois de instalar, abra uma sessão nova do Claude Code dentro do projeto Android e peça "configura os agentes Android neste projeto".
 
-Compacte a pasta `skills/android-sdlc-agents-setup` em `.zip` e envie em **Configurações → Capabilities → Skills**. Scripts que rodam no seu terminal só funcionam em agentes com acesso ao seu computador (Claude Code, Codex, Antigravity).
+### Dependências que os agentes usam
 
-Depois de instalar, abra uma sessão nova para o agente carregar a skill.
+A skill funciona sem elas, mas cada agente fica mais forte com as skills da sua área. O que não estiver instalado aparece na entrega como recomendação, e nenhum agente cita skill ausente.
+
+| O quê | Para quê | Como instalar |
+| --- | --- | --- |
+| [Superpowers](https://github.com/obra/superpowers) | Brainstorm, planos, TDD, subagentes, review, verificação | `/plugin marketplace add obra/superpowers-marketplace` e `/plugin install superpowers@superpowers-marketplace` |
+| Skills oficiais Android (`android-cli`, `jetpack-compose-performance`, `edge-to-edge`, `r8-analyzer`…) | Conhecimento de plataforma em cada fase | Plugin `android-cli` do Google |
+| CLI `android` | `/run`, smoke test e captura de tela | Instruções da skill `android-cli` |
+| `jq` | Hooks e instalador | `brew install jq` ou o gerenciador do seu sistema |
+| MCPs `maestro`, `bitrise`, `figma`, `firebase` (opcionais) | Fluxos de UI, CI, design e Firebase | Conforme cada servidor; sem eles os agentes usam a CLI |
 
 ## Estrutura
 
@@ -135,7 +120,16 @@ skills/android-sdlc-agents-setup/
     ├── hooks/                  # guard-git.sh, guard-release.sh, format.sh
     ├── scripts/                # verify.sh, device-smoke.sh
     └── skills-catalog.md       # quais skills cada agente recebe
+skills/android-sdlc-agents-setup/scripts/
+├── install.sh                  # instalador determinístico (merge, detecção de edição, manifest)
+└── test-hooks.sh               # 68 casos de teste dos hooks
 ```
+
+## Como a instalação é garantida
+
+- **Instalador determinístico (`install.sh`):** o agente só escreve os blocos de skills; o script copia os arquivos, preenche os placeholders, registra os hooks no `settings.json` por merge e grava um manifest com o hash de cada arquivo.
+- **Arquivo editado à mão não é sobrescrito:** o script para (código 2), mostra o `diff` e só segue com `--force` depois do seu ok. Arquivos de uma instalação anterior sem edição são atualizados sozinhos.
+- **Hooks testados:** `test-hooks.sh` roda 68 casos (push, reset, exclusão de branch, merge na main, fastlane, Gradle publish, Firebase, adb uninstall, Bitrise) em repositórios temporários. A skill roda esse teste depois de instalar, e o CI do repositório roda junto com os testes do instalador e do `verify.sh`.
 
 ## Segurança
 

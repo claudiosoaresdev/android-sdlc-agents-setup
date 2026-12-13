@@ -1,7 +1,7 @@
 {
   "name": "android-sdlc-agents-setup",
   "description": "Skill que instala no projeto Android uma equipe de agentes de IA para o SDLC (requisitos, arquitetura, UX, plano, código, review, testes, segurança, performance, release e docs), com comandos, hooks e scripts.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": {
     "name": "Claudio Soares",
     "url": "https://github.com/claudiosoaresdev"

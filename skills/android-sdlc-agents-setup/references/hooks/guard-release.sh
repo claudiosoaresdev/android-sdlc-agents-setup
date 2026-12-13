@@ -14,10 +14,12 @@ block() {
 
 grep -Eq '(^|[;&|[:space:]])fastlane([[:space:]]+[^;&|]*)?[[:space:]]+(supply|deliver|pilot|upload_to_play_store|upload_to_app_store|upload_to_testflight|firebase_app_distribution)([[:space:]]|$)' <<<"$cmd" \
   && block "upload de release via fastlane"
-grep -Eq 'fastlane[[:space:]]+(supply|deliver|pilot|upload_to_play_store|upload_to_testflight)' <<<"$cmd" \
-  && block "upload de release via fastlane"
-grep -Eq '\./gradlew[[:space:]].*publish' <<<"$cmd" \
-  && block "publicação Gradle (publish)"
+# Gradle: ./gradlew, gradlew, gradlew.bat ou gradle. Bloqueia tarefas publish* (Play Publisher, Maven remoto);
+# publishToMavenLocal só grava em ~/.m2 e fica liberada.
+if grep -Eq '(^|[;&|[:space:]])(\./)?gradlew?(\.bat)?[[:space:]]' <<<"$cmd"; then
+  tasks=$(grep -oE '[^[:space:];&|]*publish[^[:space:];&|]*' <<<"$cmd" | grep -v 'publishToMavenLocal' || true)
+  [ -n "$tasks" ] && block "publicação Gradle ($(echo $tasks))"
+fi
 grep -Eq 'firebase[[:space:]]+(deploy|appdistribution:distribute)' <<<"$cmd" \
   && block "deploy ou distribuição Firebase"
 grep -Eq 'adb[[:space:]]+(-s[[:space:]]+[^[:space:]]+[[:space:]]+)?uninstall' <<<"$cmd" \
